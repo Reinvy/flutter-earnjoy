@@ -1,19 +1,27 @@
-/// Supabase project credentials.
+/// Konfigurasi kredensial Supabase.
 ///
-/// SETUP:
-/// 1. Create a project at https://supabase.com (free tier).
-/// 2. Go to Project Settings → API → copy URL and anon/public key.
-/// 3. Replace the placeholder values below.
-/// 4. Run the SQL schema in docs/supabase_schema.sql on your Supabase project.
+/// Mendukung injeksi saat build via `--dart-define`:
+/// ```bash
+/// flutter run --dart-define=SUPABASE_URL=https://xxx.supabase.co \
+///             --dart-define=SUPABASE_ANON_KEY=eyJ...
+/// ```
 class SupabaseConfig {
-  /// Your Supabase project URL, e.g. https://xyzabcdef.supabase.co
-  static const String url = 'https://YOUR_PROJECT.supabase.co';
+  static const String _placeholderUrl = 'https://YOUR_PROJECT.supabase.co';
+  static const String _placeholderKey = 'YOUR_ANON_KEY';
 
-  /// Your Supabase anon/public key (safe to ship in client apps).
-  static const String anonKey = 'YOUR_ANON_KEY';
+  static const String url = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: _placeholderUrl,
+  );
 
-  /// Returns true when real credentials have been configured.
+  static const String anonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+    defaultValue: _placeholderKey,
+  );
+
   static bool get isConfigured =>
-      url != 'https://YOUR_PROJECT.supabase.co' &&
-      anonKey != 'YOUR_ANON_KEY';
+      url.isNotEmpty &&
+      anonKey.isNotEmpty &&
+      url != _placeholderUrl &&
+      anonKey != _placeholderKey;
 }
