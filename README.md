@@ -1,190 +1,92 @@
 # EarnJoy
 
-> **"You must earn your reward."**
+> **"Kamu layak mendapat hadiah terbaik — cukup raih dengan usahamu sendiri."**
 
-EarnJoy is an offline-first Flutter mobile app that implements a **gamified personal economy**: log your activities, earn points, and unlock self-rewards. Built for Android & iOS.
-
----
-
-## Overview
-
-Most people give themselves rewards impulsively — without effort or consistency. EarnJoy fixes that by turning your daily activities into a personal currency system:
-
-```
-Do activity → Earn points → Unlock reward → Repeat
-```
-
-Every reward stays locked until you've accumulated enough points to deserve it, turning self-discipline into something that actually feels rewarding.
+EarnJoy adalah aplikasi Flutter *offline-first* yang menerapkan **ekonomi pribadi berbasis gamifikasi**: catat aktivitas, kumpulkan poin & XP, jalankan rutinitas, selesaikan misi, pantau keseimbangan diri, dan tukar poin dengan *self-reward*.
 
 ---
 
-## Features
+## Arsitektur (Feature-First + Repository + AppCoordinator)
 
-### Activity System
-
-- Quick-add preset activities (Study 30m, Work 1h, Gym 45m) in one tap
-- Manual activity input with title, duration, and category
-- Activity categories: Work, Study, Health, Hobby, Fun — each with a different point weight
-
-### Point System
-
-- Points calculated using a formula:
-  ```
-  points = base × duration × categoryWeight × streakBonus × adjustmentFactor
-  ```
-- Streak bonus: `1 + (streakDays × 0.05)` — rewards consistency
-- Daily point cap to prevent abuse
-- Diminishing returns for repeated same-category activities
-- Cooldown between identical activity logs
-
-### Reward System
-
-- Create a personal wishlist with custom point costs
-- Per-reward progress bar — see exactly how close you are
-- Reward redeem only unlocks when balance ≥ point cost
-- Monthly budget cap to prevent overspending
-
-### Smart Engine
-
-- Adjustment factor based on activity history
-- Burnout detection via discipline score tracking
-- Streak reset if no activity logged the previous day
-
-### Emotional Feedback
-
-- Haptic feedback on every point earn (`mediumImpact`) and redeem (`heavyImpact`)
-- Counter animation on point balance
-- Micro scale animation on activity cards (1.0 → 1.03 → 1.0)
-- Random motivational snackbar after each activity
-
----
-
-## Screens
-
-| Screen      | Purpose                                                                                      |
-| ----------- | -------------------------------------------------------------------------------------------- |
-| **Home**    | Point balance, streak counter, quick-add activity, daily progress bar, today's activity list |
-| **Reward**  | Wishlist management, per-reward progress, redeem action with celebration overlay             |
-| **Profile** | User settings, monthly budget control, weekly summary, JSON data export                      |
-
-Every core action is reachable in ≤ 2 taps.
-
----
-
-## Tech Stack
-
-| Layer            | Technology                                  |
-| ---------------- | ------------------------------------------- |
-| Framework        | Flutter 3.x (Dart)                          |
-| State Management | `provider` — `ChangeNotifier`               |
-| Local Storage    | ObjectBox (offline-first, NoSQL)            |
-| Architecture     | Services + Providers (pragmatic clean arch) |
-
----
-
-## Architecture
-
-```
-Screen → Provider (ChangeNotifier) → Service → StorageService (ObjectBox)
+```text
+Feature UI (Screens & Modular Widgets)
+   └── Feature Providers (ChangeNotifier murni — tanpa ProxyProvider berantai)
+          └── AppCoordinator (Domain Event Hub & Orchestrator lintas-fitur)
+                 ├── Domain Services (Pure Dart)
+                 │      └── Repository Interfaces & ObjectBox Implementations
+                 │             └── ObjectBoxDatabase (Atomic Transactions + Seeding)
+                 └── SupabaseService (Cloud Sync opsional via CloudSyncGateway)
 ```
 
-```
+```text
 lib/
- ├── core/          # theme, constants, extensions
- ├── models/        # User, Activity, Reward, Transaction (@Entity)
- ├── services/      # point_engine, activity_service, reward_service, storage_service
- ├── providers/     # activity_provider, reward_provider, user_provider
- └── screens/       # home/, reward/, profile/ — each with widgets/ subfolder
+├── main.dart                     # Bootstrap database, services, coordinator
+├── app/                          # EarnJoyApp, AppCoordinator, RootRouter, MainShell, global feedback
+├── core/                         # Theme modular, konstanta/strings ID, AppIconRegistry, DateUtils, IdGenerator, Shared UI Kit
+├── data/
+│   ├── models/                   # @Entity ObjectBox (100% backward-compatible schema)
+│   ├── local/                    # ObjectBoxDatabase, TransactionRunner, 10 domain repositories
+│   └── remote/                   # CloudSyncGateway & SupabaseService (UUID v4 persisten)
+├── domain/services/              # 11 service murni (PointEngine, Activity, Reward, Quest, Badge, Burnout, Season, Event, Notification, Sync, WidgetSync)
+└── features/
+    ├── onboarding/               # 5 langkah + tombol kembali + auto-create Dream Reward di Wishlist
+    ├── home/                     # Beranda, HeroBalanceCard (AnimatedCounter), UnifiedLogSheet (Cepat + Manual), Undo aktivitas
+    ├── routines/                 # Habit Stacks, timer langkah + konfirmasi keluar, Custom Routine Builder
+    ├── seasons/                  # Season Pass aktif, XP musim nyata, 5 milestone bonus otomatis
+    ├── rewards/                  # Wishlist, Katalog, Tambah/Ubah/Arsip/Pulihkan, validasi budget & limit bulanan, confetti
+    ├── insights/                 # Heatmap 365h, Tren Poin O(N), Distribusi Kategori, Jam Produktif, Skor Kelelahan, Hari Istirahat
+    ├── profile/                  # Ringkasan mingguan, 14 Badge, Edit/Proteksi Kategori, Notifikasi Pintar, Cloud Sync, Ekspor & Reset Data
+    └── social/                   # Mode lokal/offline jujur: partner, duel mingguan (+ input skor teman & riwayat), tantangan tim
 ```
-
-- **Screens** are `StatelessWidget` — all state lives in providers
-- **Services** contain pure business logic with no Flutter imports
-- **StorageService** is the only layer that knows ObjectBox — full storage isolation
 
 ---
 
-## Getting Started
+## Sistem Poin
 
-### Prerequisites
+- Formula aktivitas positif:
+  ```text
+  poin = durasiMenit × bobotKategori × bonusStreak × adjustmentFactor × levelMultiplier × eventMultiplier × diminishingReturn
+  ```
+- **Bonus streak**: `1 + (streakDays × 0.05)`
+- **Batas poin harian (`maxPointsPerDay`)**: **`1.000 pts/hari`** (selaras dengan slider Target Harian `50–1.000 pts`)
+- **Diminishing return**: `0.8^jumlahLogKategoriHariIni`
+- **Aktivitas negatif** (mis. *Doomscroll*): mengurangi saldo poin (`>= 0`), **tidak** diblokir batas harian, **tidak** mengurangi XP, dan **tidak** menambah streak.
 
-- Flutter SDK `^3.8.1`
-- Android Studio / Xcode for device/emulator
+---
 
-### Setup
+## Konfigurasi Opsional Cloud Sync (Supabase)
+
+Aplikasi berjalan penuh secara offline. Untuk mengaktifkan sinkronisasi cloud:
+
+1. Jalankan SQL schema pada `docs/supabase_schema.sql` di proyek Supabase.
+2. Jalankan aplikasi dengan `--dart-define`:
 
 ```bash
-# Clone the repository
-git clone https://github.com/Reinvy/flutter-earnjoy.git
-cd earnjoy
-
-# Install dependencies
-flutter pub get
-
-# Run the app
-flutter run
+flutter run \
+  --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=YOUR_ANON_KEY
 ```
 
-### After modifying models
+---
 
-ObjectBox requires code generation whenever `@Entity` models change:
+## Perintah Pengembangan
 
 ```bash
+# Analisis statis
+flutter analyze
+
+# Jalankan seluruh unit & widget test
+flutter test --reporter expanded
+
+# Build debug APK
+flutter build apk --debug
+
+# (Hanya jika mengubah @Entity di lib/data/models/)
 flutter pub run build_runner build --delete-conflicting-outputs
 ```
 
 ---
 
-## Development Commands
-
-```bash
-# Run linter
-flutter analyze
-
-# Run unit tests
-flutter test
-
-# Build release APK
-flutter build apk --release
-
-# Build Android App Bundle
-flutter build appbundle --release
-
-# Build iOS IPA
-flutter build ipa --release
-```
-
----
-
-## Design System
-
-Visual style: **Modern Minimalism + Soft Gradient** — dark warm-neutral base (`#0D0D12`), subtle purple-to-cyan gradient on hero elements and CTAs, glassmorphism on highlight cards.
-
-All design tokens are defined in `lib/core/theme.dart`:
-
-- `AppColors` — background, surface, primary, semantic colors
-- `AppGradients` — primary (CTA/hero), progressFill, glassOverlay, heroGlow
-- `AppText` — displayLarge, displaySmall, title, body, caption
-- `AppSpacing` — xs/sm/md/lg/xl/xxl + screenH, sectionGap
-- `AppRadius` — sm/md/lg/full
-
-No hardcoded colors, sizes, or spacing anywhere in widget code.
-
----
-
-## Point Formula Reference
-
-| Category | Weight |
-| -------- | ------ |
-| Work     | 1.3    |
-| Study    | 1.2    |
-| Health   | 1.1    |
-| Hobby    | 0.8    |
-| Fun      | 0.5    |
-
-Streak bonus: `1 + (streakDays × 0.05)`
-
----
-
-## License
+## Lisensi
 
 Private — all rights reserved.
