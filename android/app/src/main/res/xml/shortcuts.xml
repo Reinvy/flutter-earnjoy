@@ -57,7 +57,7 @@
             android:action="com.example.earnjoy.OPEN_REWARDS"
             android:targetPackage="com.example.earnjoy"
             android:targetClass="com.example.earnjoy.MainActivity"
-            android:data="earnjoy://tab?index=3" />
+            android:data="earnjoy://tab?index=2" />
         <categories android:name="android.shortcut.conversation" />
     </shortcut>
 

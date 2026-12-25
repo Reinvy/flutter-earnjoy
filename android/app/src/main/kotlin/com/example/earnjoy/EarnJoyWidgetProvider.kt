@@ -4,17 +4,13 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 
 /**
- * AppWidgetProvider for both the small (2×2) and medium (4×2) EarnJoy widgets.
- *
- * Data is written by [WidgetSyncService] in Dart via home_widget's SharedPreferences
- * bridge, so this class only reads values and populates RemoteViews.
+ * AppWidgetProvider bersama untuk widget kecil (2x2) dan sedang (4x2) EarnJoy.
  */
 class EarnJoyWidgetProvider : AppWidgetProvider() {
 
@@ -34,31 +30,33 @@ class EarnJoyWidgetProvider : AppWidgetProvider() {
         fun updateWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
-            appWidgetId: Int
+            appWidgetId: Int,
+            forceMedium: Boolean = false
         ) {
             val prefs: SharedPreferences =
                 context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-            val points = prefs.getFloat("points", 0f).toInt()
+            val points = readDouble(prefs, "points", 0.0).toInt()
             val streak = prefs.getInt("streak", 0)
-            val dailyTarget = prefs.getFloat("daily_target", 300f)
-            val todayPoints = prefs.getFloat("today_points", 0f)
-            val progressPct = if (dailyTarget > 0) ((todayPoints / dailyTarget) * 100).toInt().coerceIn(0, 100) else 0
+            val dailyTarget = readDouble(prefs, "daily_target", 300.0)
+            val todayPoints = readDouble(prefs, "today_points", 0.0)
+            val progressPct = if (dailyTarget > 0) {
+                ((todayPoints / dailyTarget) * 100).toInt().coerceIn(0, 100)
+            } else {
+                0
+            }
 
-            // Determine which layout is being used by trying both
             val widgetInfo = appWidgetManager.getAppWidgetInfo(appWidgetId)
-            val isSmall = widgetInfo?.initialLayout == R.layout.earnjoy_widget_small
+            val isSmall = !forceMedium && widgetInfo?.initialLayout == R.layout.earnjoy_widget_small
 
             if (isSmall) {
                 val views = RemoteViews(context.packageName, R.layout.earnjoy_widget_small)
                 views.setTextViewText(R.id.widget_points, "$points pts")
-                views.setTextViewText(R.id.widget_streak, "🔥 Day $streak")
+                views.setTextViewText(R.id.widget_streak, "$streak hari")
 
-                // Tap anywhere → open app home
                 val openIntent = buildOpenIntent(context, "earnjoy://home")
                 views.setOnClickPendingIntent(R.id.widget_log_btn, openIntent)
-                val tapIntent = buildOpenIntent(context, "earnjoy://home")
-                views.setOnClickPendingIntent(R.id.widget_app_label, tapIntent)
+                views.setOnClickPendingIntent(R.id.widget_app_label, openIntent)
 
                 appWidgetManager.updateAppWidget(appWidgetId, views)
             } else {
@@ -68,21 +66,49 @@ class EarnJoyWidgetProvider : AppWidgetProvider() {
                 views.setProgressBar(R.id.widget_progress, 100, progressPct, false)
                 views.setTextViewText(R.id.widget_progress_pct, "$progressPct%")
 
-                // Quick-log buttons — open app with deep-link
                 views.setOnClickPendingIntent(
                     R.id.widget_btn_study,
-                    buildOpenIntent(context, "earnjoy://quick_log?title=Study&category=Study&duration=30")
+                    buildOpenIntent(
+                        context,
+                        "earnjoy://quick_log?title=Study&category=Study&duration=30"
+                    )
                 )
                 views.setOnClickPendingIntent(
                     R.id.widget_btn_work,
-                    buildOpenIntent(context, "earnjoy://quick_log?title=Work&category=Work&duration=60")
+                    buildOpenIntent(
+                        context,
+                        "earnjoy://quick_log?title=Work&category=Work&duration=60"
+                    )
                 )
                 views.setOnClickPendingIntent(
                     R.id.widget_btn_gym,
-                    buildOpenIntent(context, "earnjoy://quick_log?title=Gym&category=Health&duration=45")
+                    buildOpenIntent(
+                        context,
+                        "earnjoy://quick_log?title=Gym&category=Health&duration=45"
+                    )
                 )
 
                 appWidgetManager.updateAppWidget(appWidgetId, views)
+            }
+        }
+
+        /**
+         * `home_widget` dapat menyimpan Double sebagai Long bits (IEEE-754) atau Float
+         * tergantung versi plugin. Helper ini membaca keduanya dengan aman.
+         */
+        private fun readDouble(
+            prefs: SharedPreferences,
+            key: String,
+            defaultValue: Double
+        ): Double {
+            if (!prefs.contains(key)) return defaultValue
+            return when (val raw = prefs.all[key]) {
+                is Double -> raw
+                is Float -> raw.toDouble()
+                is Long -> java.lang.Double.longBitsToDouble(raw)
+                is Int -> raw.toDouble()
+                is String -> raw.toDoubleOrNull() ?: defaultValue
+                else -> defaultValue
             }
         }
 
