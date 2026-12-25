@@ -1,3 +1,4 @@
+import 'package:earnjoy/core/utils/to_one_helpers.dart';
 import 'package:objectbox/objectbox.dart';
 import 'package:earnjoy/data/models/season.dart';
 import 'package:earnjoy/data/models/user.dart';
@@ -27,11 +28,14 @@ class SeasonProgress {
     int? rank,
     int? milestoneReached,
   }) {
-    return SeasonProgress(
+    final copy = SeasonProgress(
       id: id ?? this.id,
       xpEarned: xpEarned ?? this.xpEarned,
       rank: rank ?? this.rank,
       milestoneReached: milestoneReached ?? this.milestoneReached,
     );
+    season.copyRelationTo(copy.season);
+    user.copyRelationTo(copy.user);
+    return copy;
   }
 }

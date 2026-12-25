@@ -44,6 +44,12 @@ class Quest {
     DateTime? updatedAt,
   }) : updatedAt = updatedAt ?? DateTime.now();
 
+  bool get isClaimed => progress >= 2.0;
+
+  double get displayProgress => progress >= 2.0 ? 1.0 : progress.clamp(0.0, 1.0);
+
+  bool get isExpired => DateTime.now().isAfter(expiresAt);
+
   Quest copyWith({
     int? id,
     String? title,

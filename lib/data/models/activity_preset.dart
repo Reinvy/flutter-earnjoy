@@ -1,3 +1,4 @@
+import 'package:earnjoy/core/utils/to_one_helpers.dart';
 import 'package:objectbox/objectbox.dart';
 import 'package:earnjoy/data/models/category.dart';
 
@@ -25,11 +26,13 @@ class ActivityPreset {
   });
 
   ActivityPreset copyWith({int? id, String? title, int? durationMinutes, bool? isDefault}) {
-    return ActivityPreset(
+    final copy = ActivityPreset(
       id: id ?? this.id,
       title: title ?? this.title,
       durationMinutes: durationMinutes ?? this.durationMinutes,
       isDefault: isDefault ?? this.isDefault,
     );
+    category.copyRelationTo(copy.category);
+    return copy;
   }
 }

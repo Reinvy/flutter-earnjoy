@@ -1,4 +1,6 @@
 ﻿import 'package:objectbox/objectbox.dart';
+import 'package:earnjoy/core/constants/app_strings.dart';
+import 'package:earnjoy/core/utils/date_utils.dart';
 
 /// Reward category constants
 class RewardCategory {
@@ -11,15 +13,7 @@ class RewardCategory {
 
   static const all = [food, entertainment, shopping, experience, selfGrowth, rest];
 
-  static String label(String key) => switch (key) {
-        food => 'Food & Drink',
-        entertainment => 'Entertainment',
-        shopping => 'Shopping',
-        experience => 'Experience',
-        selfGrowth => 'Self-Growth',
-        rest => 'Rest',
-        _ => 'Other',
-      };
+  static String label(String key) => AppStrings.rewardCategoryLabel(key);
 
   static String emoji(String key) => switch (key) {
         food => '🍔',
@@ -152,11 +146,17 @@ class Reward {
     return (interval - elapsed).clamp(0, interval);
   }
 
-  /// How many days until the scheduled redeem date.
+  /// How many calendar days until the scheduled redeem date.
   int? get scheduledDaysLeft {
     if (scheduledFor == null) return null;
-    final diff = scheduledFor!.difference(DateTime.now()).inDays;
+    final diff = AppDateUtils.calendarDaysBetween(DateTime.now(), scheduledFor!);
     return diff < 0 ? 0 : diff;
+  }
+
+  /// True when the scheduled redeem date is still in the future (tomorrow or later).
+  bool get isScheduledInFuture {
+    if (scheduledFor == null) return false;
+    return AppDateUtils.calendarDaysBetween(DateTime.now(), scheduledFor!) > 0;
   }
 
   Reward copyWith({

@@ -1,4 +1,5 @@
-﻿import 'package:objectbox/objectbox.dart';
+﻿import 'dart:convert';
+import 'package:objectbox/objectbox.dart';
 
 @Entity()
 class User {
@@ -88,6 +89,17 @@ class User {
        lastWeeklyAdjustmentDate = lastWeeklyAdjustmentDate ?? DateTime(2000),
        lastRestDayDate = lastRestDayDate ?? DateTime(2000),
        updatedAt = updatedAt ?? DateTime.now();
+
+  /// Daftar tujuan yang dipilih saat onboarding (parse aman dari JSON).
+  List<String> get selectedGoals {
+    try {
+      final decoded = jsonDecode(selectedGoalsJson);
+      if (decoded is List) {
+        return decoded.map((e) => e.toString()).toList();
+      }
+    } catch (_) {}
+    return const [];
+  }
 
   User copyWith({
     int? id,

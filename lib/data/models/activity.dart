@@ -1,4 +1,5 @@
-﻿import 'package:objectbox/objectbox.dart';
+﻿import 'package:earnjoy/core/utils/to_one_helpers.dart';
+import 'package:objectbox/objectbox.dart';
 import 'package:earnjoy/data/models/category.dart';
 
 @Entity()
@@ -39,7 +40,7 @@ class Activity {
     bool clearCloudId = false,
     DateTime? updatedAt,
   }) {
-    return Activity(
+    final copy = Activity(
       id: id ?? this.id,
       title: title ?? this.title,
       durationMinutes: durationMinutes ?? this.durationMinutes,
@@ -48,5 +49,7 @@ class Activity {
       cloudId: clearCloudId ? null : (cloudId ?? this.cloudId),
       updatedAt: updatedAt ?? this.updatedAt,
     );
+    category.copyRelationTo(copy.category);
+    return copy;
   }
 }
